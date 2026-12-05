@@ -1,0 +1,1408 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ZANGAR — Knife Hit</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #06060e;
+            color: #ffffff;
+            overflow: hidden;
+            touch-action: manipulation;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .font-zangar {
+            font-family: 'Orbitron', sans-serif;
+        }
+        .neon-cyan {
+            text-shadow: 0 0 12px rgba(0, 243, 255, 0.85), 0 0 28px rgba(0, 243, 255, 0.45);
+        }
+        .neon-amber {
+            text-shadow: 0 0 12px rgba(251, 191, 36, 0.85), 0 0 25px rgba(245, 158, 11, 0.45);
+        }
+        .neon-red {
+            text-shadow: 0 0 14px rgba(239, 68, 68, 0.9), 0 0 30px rgba(220, 38, 38, 0.5);
+        }
+        .glass-panel {
+            background: rgba(13, 18, 34, 0.88);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(0, 243, 255, 0.35);
+            box-shadow: 0 0 25px rgba(0, 243, 255, 0.18), inset 0 0 18px rgba(0, 243, 255, 0.08);
+        }
+        .btn-zangar {
+            background: linear-gradient(135deg, rgba(0, 243, 255, 0.25), rgba(59, 130, 246, 0.25));
+            border: 1px solid #00f3ff;
+            box-shadow: 0 0 18px rgba(0, 243, 255, 0.35);
+            transition: all 0.18s ease;
+        }
+        .btn-zangar:hover:not(:disabled) {
+            background: linear-gradient(135deg, rgba(0, 243, 255, 0.45), rgba(59, 130, 246, 0.45));
+            box-shadow: 0 0 28px rgba(0, 243, 255, 0.65);
+            transform: translateY(-2px);
+        }
+        .btn-zangar:active:not(:disabled) {
+            transform: scale(0.96);
+        }
+        @keyframes bossPulse {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.06); opacity: 0.7; }
+        }
+        .boss-badge {
+            animation: bossPulse 1.1s infinite ease-in-out;
+        }
+        ::-webkit-scrollbar {
+            width: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.5);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(0, 243, 255, 0.5);
+            border-radius: 8px;
+        }
+    </style>
+</head>
+<body class="relative w-screen h-screen flex items-center justify-center">
+
+    <!-- Ойын кенебі (Canvas) -->
+    <canvas id="gameCanvas" class="absolute inset-0 w-full h-full block z-0 cursor-pointer"></canvas>
+
+    <!-- Жоғарғы HUD панелі (Ойын кезінде) -->
+    <div id="hudLayer" class="hidden absolute top-0 left-0 right-0 z-10 p-3 sm:p-5 flex flex-col items-center pointer-events-none">
+        <div class="w-full max-w-2xl flex justify-between items-center gap-2">
+            <!-- Сол жақ: ZANGAR логотипі және Ұпай -->
+            <div class="flex items-center gap-3 bg-slate-900/80 backdrop-blur-md px-3.5 py-2 rounded-2xl border border-cyan-500/30">
+                <span class="font-zangar font-black text-cyan-400 tracking-wider text-sm sm:text-base neon-cyan">ZANGAR</span>
+                <div class="h-4 w-[1px] bg-slate-700"></div>
+                <div>
+                    <div class="text-[9px] text-slate-400 uppercase font-bold">Ұпай</div>
+                    <div id="hudScore" class="font-zangar font-bold text-white text-sm sm:text-lg leading-none">0</div>
+                </div>
+            </div>
+
+            <!-- Ортаңғы: Кезең индикаторлары (1-4 + BOSS) -->
+            <div class="flex flex-col items-center">
+                <div id="stageTitle" class="font-zangar text-xs sm:text-sm font-extrabold tracking-widest text-cyan-300 mb-1.5">
+                    КЕЗЕҢ 1
+                </div>
+                <div id="stageDots" class="flex items-center gap-1.5">
+                    <!-- JS арқылы 5 нүкте салынады -->
+                </div>
+            </div>
+
+            <!-- Оң жақ: Z-Тиын және Дыбыс/Мәзір -->
+            <div class="flex items-center gap-2 pointer-events-auto">
+                <div class="bg-slate-900/80 backdrop-blur-md px-3 py-2 rounded-2xl border border-amber-500/40 flex items-center gap-1.5">
+                    <span class="text-sm">🪙</span>
+                    <span id="hudCoins" class="font-zangar font-bold text-amber-300 text-xs sm:text-sm">0</span>
+                </div>
+                <button id="hudMuteBtn" class="p-2.5 rounded-2xl bg-slate-900/80 border border-slate-700 hover:border-cyan-400 text-sm transition" title="Дыбыс">
+                    🔊
+                </button>
+                <button id="hudHomeBtn" class="p-2.5 rounded-2xl bg-slate-900/80 border border-slate-700 hover:border-cyan-400 text-xs font-bold text-slate-300 transition" title="Басты мәзір">
+                    🏠
+                </button>
+            </div>
+        </div>
+
+        <!-- Босс атауы баннері -->
+        <div id="bossBanner" class="hidden mt-3 px-4 py-1.5 rounded-full bg-red-950/85 border border-red-500/70 shadow-[0_0_20px_rgba(239,68,68,0.4)] boss-badge">
+            <span id="bossBannerText" class="font-zangar text-xs sm:text-sm font-black text-red-400 tracking-widest">
+                ⚔️ ZANGAR БОСС: ТЕМІР ҚАЛҚАН
+            </span>
+        </div>
+    </div>
+
+    <!-- Комбо хабарламасы -->
+    <div id="comboBadge" class="hidden fixed top-28 right-5 z-10 bg-fuchsia-950/80 border border-fuchsia-400 px-3 py-1 rounded-xl font-zangar text-xs font-bold text-fuchsia-300 pointer-events-none">
+        COMBO x2!
+    </div>
+
+    <!-- Қалқымалы хабарлама (Toast) -->
+    <div id="toastBox" class="hidden fixed bottom-8 left-1/2 -translate-x-1/2 z-50 bg-slate-900/95 border border-cyan-400 text-cyan-200 px-5 py-2.5 rounded-2xl shadow-xl font-semibold text-xs sm:text-sm pointer-events-none">
+    </div>
+
+    <!-- БАСТЫ МӘЗІР (Main Menu) -->
+    <div id="mainMenu" class="relative z-20 w-11/12 max-w-md glass-panel rounded-3xl p-6 sm:p-8 text-center flex flex-col items-center">
+        <div class="px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-400/30 text-cyan-300 text-[11px] font-bold tracking-widest mb-2">
+            НЕОН ПЫШАҚ ЛАҚТЫРУ АРКАДАСЫ
+        </div>
+        <h1 class="font-zangar text-5xl sm:text-6xl font-black tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-sky-300 to-indigo-400 neon-cyan">
+            ZANGAR
+        </h1>
+        <div class="font-zangar text-sm sm:text-base font-bold tracking-[0.35em] text-amber-400 neon-amber mt-1 mb-5">
+            KNIFE HIT
+        </div>
+
+        <!-- Рекордтар мен Тиын -->
+        <div class="grid grid-cols-3 gap-2.5 w-full mb-6">
+            <div class="bg-slate-950/75 border border-slate-800 rounded-2xl p-2.5">
+                <div class="text-[10px] text-slate-400">Үздік ұпай</div>
+                <div id="menuBestScore" class="font-zangar text-base sm:text-lg font-bold text-cyan-400">0</div>
+            </div>
+            <div class="bg-slate-950/75 border border-slate-800 rounded-2xl p-2.5">
+                <div class="text-[10px] text-slate-400">Макс кезең</div>
+                <div id="menuMaxStage" class="font-zangar text-base sm:text-lg font-bold text-fuchsia-400">1</div>
+            </div>
+            <div class="bg-slate-950/75 border border-slate-800 rounded-2xl p-2.5">
+                <div class="text-[10px] text-slate-400">Z-Тиындар</div>
+                <div id="menuCoins" class="font-zangar text-base sm:text-lg font-bold text-amber-400">0 🪙</div>
+            </div>
+        </div>
+
+        <!-- Негізгі батырмалар -->
+        <div class="flex flex-col gap-3 w-full mb-6">
+            <button id="playBtn" class="btn-zangar w-full py-4 rounded-2xl font-zangar font-black text-lg sm:text-xl text-white tracking-wider">
+                🗡️ ОЙЫНДЫ БАСТАУ
+            </button>
+            <div class="grid grid-cols-2 gap-3">
+                <button id="openForgeBtn" class="bg-slate-800/90 hover:bg-slate-700 border border-amber-500/40 text-amber-300 py-3.5 rounded-2xl font-bold text-xs sm:text-sm transition flex items-center justify-center gap-1.5">
+                    ⚒️ ZANGAR Ұстаханасы
+                </button>
+                <button id="menuMuteBtn" class="bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-slate-200 py-3.5 rounded-2xl font-bold text-xs sm:text-sm transition flex items-center justify-center gap-1.5">
+                    🔊 Дыбыс: Қосулы
+                </button>
+            </div>
+        </div>
+
+        <!-- Визуалды тақырыптар -->
+        <div class="w-full">
+            <div class="text-[11px] text-slate-400 mb-2 font-semibold">Арена стилін таңдаңыз:</div>
+            <div class="grid grid-cols-3 gap-2">
+                <button onclick="selectTheme('cyber')" id="theme-cyber" class="theme-chip py-2 px-2 rounded-xl text-xs font-bold border border-cyan-400 bg-cyan-500/20 text-cyan-300">
+                    Кибер Неон
+                </button>
+                <button onclick="selectTheme('forge')" id="theme-forge" class="theme-chip py-2 px-2 rounded-xl text-xs font-bold border border-slate-700 bg-slate-800/70 text-slate-300">
+                    Отты Ұстахана
+                </button>
+                <button onclick="selectTheme('cosmos')" id="theme-cosmos" class="theme-chip py-2 px-2 rounded-xl text-xs font-bold border border-slate-700 bg-slate-800/70 text-slate-300">
+                    Түнгі Ғарыш
+                </button>
+            </div>
+        </div>
+
+        <p class="mt-4 text-[11px] text-slate-400">
+            Лақтыру үшін <span class="text-cyan-300 font-semibold">экранды түртіңіз</span> немесе <span class="text-cyan-300 font-semibold">Бос орын (Space)</span> басыңыз
+        </p>
+    </div>
+
+    <!-- ZANGAR ҰСТАХАНАСЫ (Пышақтар дүкені) -->
+    <div id="forgeModal" class="hidden relative z-30 w-11/12 max-w-lg glass-panel rounded-3xl p-5 sm:p-7 max-h-[88vh] flex flex-col">
+        <div class="flex justify-between items-center pb-4 border-b border-slate-800">
+            <div>
+                <h2 class="font-zangar text-xl sm:text-2xl font-black text-amber-400">ZANGAR ҰСТАХАНАСЫ</h2>
+                <p class="text-xs text-slate-400">Ерекше қанжарлар мен сәулелі жүздер жинағы</p>
+            </div>
+            <div class="flex items-center gap-2.5">
+                <div class="bg-amber-500/20 border border-amber-400/50 px-3 py-1.5 rounded-xl font-zangar font-bold text-amber-300 text-xs sm:text-sm">
+                    <span id="forgeCoins">0</span> 🪙
+                </div>
+                <button id="closeForgeBtn" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-red-500/30 border border-slate-700 text-white font-bold">
+                    ✕
+                </button>
+            </div>
+        </div>
+
+        <div id="knifeGrid" class="overflow-y-auto py-4 grid grid-cols-1 sm:grid-cols-2 gap-3 pr-1">
+            <!-- JS арқылы пышақтар толтырылады -->
+        </div>
+    </div>
+
+    <!-- ОЙЫН АЯҚТАЛДЫ МОДАЛЫ (Game Over) -->
+    <div id="gameOverModal" class="hidden relative z-30 w-11/12 max-w-md glass-panel rounded-3xl p-6 sm:p-8 border-red-500/50 text-center">
+        <div class="font-zangar text-xs font-bold text-red-400 tracking-widest mb-1">ПЫШАҚТАР СОҚТЫҒЫСТЫ!</div>
+        <h2 class="font-zangar text-3xl sm:text-4xl font-black text-white mb-1">ZANGAR</h2>
+        <div class="text-xs text-slate-400 mb-4">Миссия осы кезеңде тоқтады</div>
+
+        <div id="newRecordTag" class="hidden inline-block bg-gradient-to-r from-amber-500 to-yellow-400 text-slate-950 font-zangar font-black text-xs px-3.5 py-1 rounded-full mb-4">
+            🏆 ЖАҢА РЕКОРД ОРНАТЫЛДЫ!
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 mb-6">
+            <div class="bg-slate-950/80 p-3.5 rounded-2xl border border-slate-800">
+                <div class="text-xs text-slate-400">Жиналған ұпай</div>
+                <div id="overScore" class="font-zangar text-2xl font-bold text-cyan-400">0</div>
+            </div>
+            <div class="bg-slate-950/80 p-3.5 rounded-2xl border border-slate-800">
+                <div class="text-xs text-slate-400">Жеткен кезең</div>
+                <div id="overStage" class="font-zangar text-2xl font-bold text-fuchsia-400">1</div>
+            </div>
+        </div>
+
+        <div class="flex flex-col gap-3">
+            <button id="retryBtn" class="btn-zangar py-4 rounded-2xl font-zangar font-black text-lg text-white">
+                🔄 ҚАЙТА ЛАҚТЫРУ
+            </button>
+            <div class="grid grid-cols-2 gap-3">
+                <button id="overForgeBtn" class="bg-slate-800 hover:bg-slate-700 border border-amber-500/40 py-3 rounded-2xl font-bold text-amber-300 text-xs sm:text-sm">
+                    ⚒️ Ұстахана
+                </button>
+                <button id="overMenuBtn" class="bg-slate-900 hover:bg-slate-800 border border-slate-700 py-3 rounded-2xl font-bold text-slate-300 text-xs sm:text-sm">
+                    🏠 Басты мәзір
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * ZANGAR: KNIFE HIT — ТОЛЫҚ ОЙЫН КОДЫ (Физика, Дыбыс, Босстар, Ұстахана)
+         * ============================================================================
+         */
+
+        // --- 1. WEB AUDIO API ДЫБЫС ЖҮЙЕСІ ---
+        class ZangarAudio {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AC = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AC();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            toggle() {
+                this.muted = !this.muted;
+                return this.muted;
+            }
+
+            // Пышақ лақтыру дыбысы (Whoosh)
+            playThrow() {
+                if (this.muted || !this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(520, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(140, this.ctx.currentTime + 0.09);
+
+                gain.gain.setValueAtTime(0.12, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.09);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.09);
+            }
+
+            // Нысанаға қадалу дыбысы (Thud)
+            playHitTarget() {
+                if (this.muted || !this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(170, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(48, this.ctx.currentTime + 0.11);
+
+                gain.gain.setValueAtTime(0.28, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.11);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.11);
+            }
+
+            // Пышаққа тиіп кету (Темір соқтығысу — Clang)
+            playClash() {
+                if (this.muted || !this.ctx) return;
+                const freqs = [920, 1380, 2150];
+                freqs.forEach(f => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(f, this.ctx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(f * 0.4, this.ctx.currentTime + 0.35);
+
+                    gain.gain.setValueAtTime(0.09, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.35);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + 0.35);
+                });
+            }
+
+            // Z-тиын / алма кесу дыбысы (Slice)
+            playSlice() {
+                if (this.muted || !this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(750, this.ctx.currentTime);
+                osc.frequency.setValueAtTime(1150, this.ctx.currentTime + 0.06);
+
+                gain.gain.setValueAtTime(0.15, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.16);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.16);
+            }
+
+            // Кезең немесе Босс жеңісі (Shatter + Fanfare)
+            playStageClear(isBoss = false) {
+                if (this.muted || !this.ctx) return;
+                const notes = isBoss ? [440, 554, 659, 880, 1108] : [523, 659, 784];
+                notes.forEach((n, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    const start = this.ctx.currentTime + idx * 0.07;
+                    osc.frequency.setValueAtTime(n, start);
+
+                    gain.gain.setValueAtTime(0.14, start);
+                    gain.gain.exponentialRampToValueAtTime(0.001, start + 0.25);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(start);
+                    osc.stop(start + 0.25);
+                });
+            }
+        }
+
+        const audio = new ZangarAudio();
+
+        // --- 2. LOCALSTORAGE САҚТАУ ЖҮЙЕСІ ---
+        const SAVE_KEY = 'zangar_knife_hit_save_v1';
+        let userData = {
+            bestScore: 0,
+            maxStage: 1,
+            coins: 60,
+            unlockedKnives: ['standard'],
+            equippedKnife: 'standard',
+            theme: 'cyber'
+        };
+
+        function loadProgress() {
+            try {
+                const raw = localStorage.getItem(SAVE_KEY);
+                if (raw) {
+                    userData = { ...userData, ...JSON.parse(raw) };
+                }
+            } catch (e) {
+                console.warn('Сақталған деректерді оқу қатесі:', e);
+            }
+        }
+
+        function saveProgress() {
+            try {
+                localStorage.setItem(SAVE_KEY, JSON.stringify(userData));
+            } catch (e) {
+                console.warn('Сақтау қатесі:', e);
+            }
+        }
+
+        // --- 3. ПЫШАҚТАР, БОССТАР ЖӘНЕ ТАҚЫРЫПТАР ---
+        const KNIFE_CATALOG = [
+            {
+                id: 'standard',
+                name: 'Стандарт Қанжар',
+                bladeColor: '#e2e8f0',
+                edgeColor: '#00f3ff',
+                handleColor: '#1e293b',
+                glow: '#00f3ff',
+                price: 0,
+                desc: 'ZANGAR сарбаздарының сенімді болат қанжары'
+            },
+            {
+                id: 'kokbori',
+                name: 'Көкбөрі Қылышы',
+                bladeColor: '#38bdf8',
+                edgeColor: '#bae6fd',
+                handleColor: '#0f172a',
+                glow: '#0284c7',
+                price: 100,
+                desc: 'Мұзды көк жалын ізін қалдыратын өткір жүз'
+            },
+            {
+                id: 'golden',
+                name: 'Алтын Сұңқар',
+                bladeColor: '#fbbf24',
+                edgeColor: '#fef08a',
+                handleColor: '#78350f',
+                glow: '#f59e0b',
+                price: 220,
+                desc: 'Патшалық алтынмен қапталған құрметті қару'
+            },
+            {
+                id: 'katana',
+                name: 'Неон Катана',
+                bladeColor: '#f43f5e',
+                edgeColor: '#fda4af',
+                handleColor: '#18181b',
+                glow: '#e11d48',
+                price: 380,
+                desc: 'Лазерлік қызыл сәулемен қиып түсетін семсер'
+            },
+            {
+                id: 'legend',
+                name: 'ZANGAR Легенда',
+                bladeColor: '#c084fc',
+                edgeColor: '#00f3ff',
+                handleColor: '#090d16',
+                glow: '#a855f7',
+                price: 600,
+                desc: 'Қос неон энергиялы аңызға айналған артефакт'
+            }
+        ];
+
+        const BOSS_ROSTER = [
+            { name: 'ТЕМІР ҚАЛҚАН', ringColor: '#94a3b8', coreColor: '#1e293b', accent: '#38bdf8', reward: 30 },
+            { name: 'АЛТЫН ҚЫРАН', ringColor: '#fbbf24', coreColor: '#451a03', accent: '#f59e0b', reward: 50 },
+            { name: 'КИБЕР БӨРІ', ringColor: '#f43f5e', coreColor: '#2a0815', accent: '#fb7185', reward: 75 },
+            { name: 'ZANGAR ЯДРОСЫ', ringColor: '#c084fc', coreColor: '#1e1035', accent: '#00f3ff', reward: 100 }
+        ];
+
+        const ARENA_THEMES = {
+            cyber: { bg: '#06060e', grid: 'rgba(0, 243, 255, 0.05)', defaultRing: '#00f3ff', defaultCore: '#0f172a' },
+            forge: { bg: '#120705', grid: 'rgba(249, 115, 22, 0.06)', defaultRing: '#f97316', defaultCore: '#271109' },
+            cosmos: { bg: '#050816', grid: 'rgba(168, 85, 247, 0.06)', defaultRing: '#a855f7', defaultCore: '#111633' }
+        };
+
+        // --- 4. CANVAS ЖӘНЕ ОЙЫН КҮЙІ ---
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        let W = window.innerWidth;
+        let H = window.innerHeight;
+
+        let state = 'MENU'; // MENU, PLAYING, STAGE_CLEAR, GAMEOVER
+        let score = 0;
+        let stage = 1;
+        let combo = 0;
+        let screenShake = 0;
+        let slowMoFactor = 1;
+        let flashAlpha = 0;
+
+        // Нысана (Target Core) параметрлері
+        const target = {
+            x: W / 2,
+            y: H * 0.34,
+            radius: 78,
+            angle: 0,
+            angularVelocity: 0.032,
+            hitBounce: 0,
+            isBoss: false,
+            bossInfo: null,
+            ringColor: '#00f3ff',
+            coreColor: '#0f172a'
+        };
+
+        // Лақтырылатын пышақтар
+        let knivesLeft = 7;
+        let totalKnivesForStage = 7;
+        let activeKnife = null; // Ұшып бара жатқан пышақ
+        let stuckKnives = [];   // Нысанаға қадалған пышақтар [{ angle, knifeId }]
+        let flyingFailKnife = null; // Соқтығысып ұшып кеткен пышақ
+
+        // Бонустар (Z-тиындар мен алмалар)
+        let targetApples = []; // [{ angle, sliced: false, isGolden: false }]
+        let slicedHalves = []; // Екіге бөлінген бөлшектер
+
+        // Визуалды бөлшектер мен сынықтар
+        let particles = [];
+        let coreShards = [];
+        let knifeTrails = [];
+
+        // --- 5. ЭКРАНДЫ БЕЙІМДЕУ ---
+        function resize() {
+            W = window.innerWidth;
+            H = window.innerHeight;
+            canvas.width = W;
+            canvas.height = H;
+
+            target.x = W / 2;
+            target.y = Math.max(195, H * 0.34);
+            target.radius = Math.min(84, Math.max(62, Math.min(W, H) * 0.14));
+
+            if (activeKnife && !activeKnife.flying) {
+                activeKnife.x = W / 2;
+                activeKnife.y = H - Math.max(105, H * 0.14);
+            }
+        }
+        window.addEventListener('resize', resize);
+
+        // --- 6. UI ЖАҢАРТУ ФУНКЦИЯЛАРЫ ---
+        function showToast(text) {
+            const box = document.getElementById('toastBox');
+            box.textContent = text;
+            box.classList.remove('hidden');
+            clearTimeout(box._t);
+            box._t = setTimeout(() => box.classList.add('hidden'), 2200);
+        }
+
+        function refreshMenuUI() {
+            document.getElementById('menuBestScore').textContent = userData.bestScore;
+            document.getElementById('menuMaxStage').textContent = userData.maxStage;
+            document.getElementById('menuCoins').textContent = `${userData.coins} 🪙`;
+        }
+
+        function refreshHUD() {
+            document.getElementById('hudScore').textContent = score;
+            document.getElementById('hudCoins').textContent = userData.coins;
+
+            const isBoss = (stage % 5 === 0);
+            const titleEl = document.getElementById('stageTitle');
+            if (isBoss) {
+                titleEl.textContent = `БОСС ШАЙҚАСЫ • ${stage}`;
+                titleEl.className = 'font-zangar text-xs sm:text-sm font-black tracking-widest text-red-400 neon-red mb-1.5';
+            } else {
+                titleEl.textContent = `КЕЗЕҢ ${stage}`;
+                titleEl.className = 'font-zangar text-xs sm:text-sm font-extrabold tracking-widest text-cyan-300 mb-1.5';
+            }
+
+            // 5 кезеңдік прогресс нүктелері
+            const dotsEl = document.getElementById('stageDots');
+            dotsEl.innerHTML = '';
+            const cyclePos = ((stage - 1) % 5) + 1; // 1..5
+            for (let i = 1; i <= 5; i++) {
+                const dot = document.createElement('div');
+                if (i === 5) {
+                    dot.textContent = '💀';
+                    dot.className = `text-xs ${cyclePos === 5 ? 'scale-125 drop-shadow-[0_0_6px_#ef4444]' : 'opacity-40'}`;
+                } else {
+                    dot.className = `w-2.5 h-2.5 rounded-full transition-all ${
+                        i < cyclePos ? 'bg-cyan-400 shadow-[0_0_8px_#00f3ff]' :
+                        i === cyclePos ? 'bg-amber-400 scale-125 shadow-[0_0_8px_#fbbf24]' : 'bg-slate-700'
+                    }`;
+                }
+                dotsEl.appendChild(dot);
+            }
+        }
+
+        function selectTheme(key) {
+            userData.theme = key;
+            saveProgress();
+            document.querySelectorAll('.theme-chip').forEach(el => {
+                el.className = 'theme-chip py-2 px-2 rounded-xl text-xs font-bold border border-slate-700 bg-slate-800/70 text-slate-300';
+            });
+            const btn = document.getElementById(`theme-${key}`);
+            if (btn) {
+                btn.className = 'theme-chip py-2 px-2 rounded-xl text-xs font-bold border border-cyan-400 bg-cyan-500/20 text-cyan-300';
+            }
+        }
+
+        // --- 7. ZANGAR ҰСТАХАНАСЫ (ДҮКЕН) ---
+        function renderForge() {
+            document.getElementById('forgeCoins').textContent = userData.coins;
+            const grid = document.getElementById('knifeGrid');
+            grid.innerHTML = '';
+
+            KNIFE_CATALOG.forEach(k => {
+                const unlocked = userData.unlockedKnives.includes(k.id);
+                const equipped = userData.equippedKnife === k.id;
+                const canAfford = userData.coins >= k.price;
+
+                const card = document.createElement('div');
+                card.className = `p-4 rounded-2xl border ${equipped ? 'border-cyan-400 bg-cyan-950/30' : 'border-slate-800 bg-slate-950/75'} flex flex-col justify-between gap-3`;
+                card.innerHTML = `
+                    <div class="flex items-center gap-3">
+                        <div class="w-12 h-12 rounded-xl bg-slate-900 border border-slate-700 flex items-center justify-center shrink-0" style="box-shadow: 0 0 14px ${k.glow}55">
+                            <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
+                                <path d="M12 2L15 13H9L12 2Z" fill="${k.bladeColor}" stroke="${k.edgeColor}" stroke-width="1.2"/>
+                                <rect x="10.5" y="13" width="3" height="8" rx="1" fill="${k.handleColor}" stroke="#94a3b8" stroke-width="1"/>
+                            </svg>
+                        </div>
+                        <div>
+                            <div class="font-zangar font-bold text-xs sm:text-sm text-white">${k.name}</div>
+                            <p class="text-[11px] text-slate-400 leading-snug mt-0.5">${k.desc}</p>
+                        </div>
+                    </div>
+                    <button class="w-full py-2 rounded-xl text-xs font-bold transition ${
+                        equipped ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-400/50' :
+                        unlocked ? 'bg-slate-800 hover:bg-slate-700 text-white' :
+                        canAfford ? 'bg-amber-500 hover:bg-amber-400 text-slate-950' : 'bg-slate-800/50 text-slate-500 cursor-not-allowed'
+                    }">
+                        ${equipped ? '✓ Таңдалған' : unlocked ? 'Қолдану' : `${k.price} 🪙 Сатып алу`}
+                    </button>
+                `;
+
+                card.querySelector('button').onclick = () => {
+                    if (unlocked) {
+                        userData.equippedKnife = k.id;
+                        saveProgress();
+                        audio.playSlice();
+                        renderForge();
+                    } else if (canAfford) {
+                        userData.coins -= k.price;
+                        userData.unlockedKnives.push(k.id);
+                        userData.equippedKnife = k.id;
+                        saveProgress();
+                        audio.playStageClear(false);
+                        showToast(`⚒️ «${k.name}» соғылды!`);
+                        renderForge();
+                        refreshMenuUI();
+                    } else {
+                        showToast('Z-тиын жеткіліксіз!');
+                    }
+                };
+                grid.appendChild(card);
+            });
+        }
+
+        // --- 8. ОЙЫН ЖӘНЕ КЕЗЕҢДЕРДІ ҚҰРУ ---
+        function startNewRun() {
+            audio.init();
+            score = 0;
+            stage = 1;
+            combo = 0;
+            slowMoFactor = 1;
+            screenShake = 0;
+
+            document.getElementById('mainMenu').classList.add('hidden');
+            document.getElementById('forgeModal').classList.add('hidden');
+            document.getElementById('gameOverModal').classList.add('hidden');
+            document.getElementById('hudLayer').classList.remove('hidden');
+
+            setupStage(stage);
+            state = 'PLAYING';
+        }
+
+        function setupStage(stageNum) {
+            stuckKnives = [];
+            targetApples = [];
+            slicedHalves = [];
+            coreShards = [];
+            flyingFailKnife = null;
+
+            const themeObj = ARENA_THEMES[userData.theme] || ARENA_THEMES.cyber;
+            target.isBoss = (stageNum % 5 === 0);
+            target.angle = 0;
+            target.hitBounce = 0;
+
+            if (target.isBoss) {
+                const bossIdx = (Math.floor(stageNum / 5) - 1) % BOSS_ROSTER.length;
+                target.bossInfo = BOSS_ROSTER[bossIdx];
+                target.ringColor = target.bossInfo.ringColor;
+                target.coreColor = target.bossInfo.coreColor;
+                totalKnivesForStage = Math.min(13, 8 + Math.floor(stageNum / 5));
+
+                const banner = document.getElementById('bossBanner');
+                document.getElementById('bossBannerText').textContent = `⚔️ ZANGAR БОСС: ${target.bossInfo.name}`;
+                banner.classList.remove('hidden');
+            } else {
+                target.bossInfo = null;
+                target.ringColor = themeObj.defaultRing;
+                target.coreColor = themeObj.defaultCore;
+                totalKnivesForStage = Math.min(12, 6 + Math.floor(stageNum * 0.7));
+                document.getElementById('bossBanner').classList.add('hidden');
+            }
+
+            knivesLeft = totalKnivesForStage;
+
+            // Алдын ала қадалған кедергі пышақтар (2-кезеңнен бастап)
+            const preStuckCount = stageNum === 1 ? 0 : Math.min(4, Math.floor((stageNum % 5) * 0.9) + (target.isBoss ? 2 : 0));
+            for (let i = 0; i < preStuckCount; i++) {
+                const ang = (Math.PI * 2 / preStuckCount) * i + (Math.random() * 0.25);
+                stuckKnives.push({ angle: ang, knifeId: 'standard' });
+            }
+
+            // Z-Тиындар / Неон алмалар орналастыру
+            const appleCount = target.isBoss ? 3 : (Math.random() < 0.75 ? (Math.random() < 0.35 ? 2 : 1) : 0);
+            for (let a = 0; a < appleCount; a++) {
+                let candidateAngle = Math.random() * Math.PI * 2;
+                // Қадалған пышақтардың үстіне түспеуін тексеру
+                const tooClose = stuckKnives.some(sk => angleDiff(sk.angle, candidateAngle) < 0.32);
+                if (!tooClose) {
+                    targetApples.push({
+                        angle: candidateAngle,
+                        sliced: false,
+                        isGolden: target.isBoss || Math.random() < 0.25
+                    });
+                }
+            }
+
+            prepareNextKnife();
+            refreshHUD();
+        }
+
+        function prepareNextKnife() {
+            if (knivesLeft <= 0) {
+                activeKnife = null;
+                return;
+            }
+            activeKnife = {
+                x: W / 2,
+                y: H - Math.max(105, H * 0.14),
+                speed: 36,
+                flying: false,
+                knifeId: userData.equippedKnife
+            };
+        }
+
+        function throwKnife() {
+            if (state !== 'PLAYING' || !activeKnife || activeKnife.flying) return;
+            audio.init();
+            activeKnife.flying = true;
+            audio.playThrow();
+        }
+
+        // --- 9. МАТЕМАТИКА ЖӘНЕ ФИЗИКА КӨМЕКШІЛЕРІ ---
+        function normalizeAngle(a) {
+            while (a < 0) a += Math.PI * 2;
+            while (a >= Math.PI * 2) a -= Math.PI * 2;
+            return a;
+        }
+
+        function angleDiff(a, b) {
+            let diff = Math.abs(normalizeAngle(a) - normalizeAngle(b));
+            if (diff > Math.PI) diff = Math.PI * 2 - diff;
+            return diff;
+        }
+
+        function spawnSparks(x, y, color, count = 14) {
+            for (let i = 0; i < count; i++) {
+                const ang = Math.random() * Math.PI * 2;
+                const spd = Math.random() * 6 + 2;
+                particles.push({
+                    x, y,
+                    vx: Math.cos(ang) * spd,
+                    vy: Math.sin(ang) * spd,
+                    size: Math.random() * 3.5 + 1.5,
+                    color,
+                    alpha: 1,
+                    decay: Math.random() * 0.035 + 0.02
+                });
+            }
+        }
+
+        function shatterTargetCore() {
+            audio.playStageClear(target.isBoss);
+            screenShake = target.isBoss ? 20 : 12;
+            flashAlpha = 0.45;
+
+            // Ядро сынықтарын жасау
+            const pieces = 10;
+            for (let i = 0; i < pieces; i++) {
+                const a1 = (Math.PI * 2 / pieces) * i;
+                const a2 = a1 + (Math.PI * 2 / pieces);
+                const mid = (a1 + a2) / 2;
+                coreShards.push({
+                    x: target.x + Math.cos(mid) * 20,
+                    y: target.y + Math.sin(mid) * 20,
+                    vx: Math.cos(mid) * (Math.random() * 5 + 3),
+                    vy: Math.sin(mid) * (Math.random() * 5 + 3) - 2,
+                    rot: 0,
+                    vRot: (Math.random() - 0.5) * 0.2,
+                    a1, a2,
+                    radius: target.radius,
+                    color: target.coreColor,
+                    ringColor: target.ringColor,
+                    alpha: 1
+                });
+            }
+
+            // Қадалған пышақтарды жан-жаққа ұшыру
+            stuckKnives.forEach(sk => {
+                const worldAng = target.angle + sk.angle;
+                const kx = target.x + Math.cos(worldAng) * target.radius;
+                const ky = target.y + Math.sin(worldAng) * target.radius;
+                coreShards.push({
+                    isKnife: true,
+                    x: kx, y: ky,
+                    vx: Math.cos(worldAng) * 6,
+                    vy: Math.sin(worldAng) * 6 - 3,
+                    rot: worldAng - Math.PI / 2,
+                    vRot: (Math.random() - 0.5) * 0.35,
+                    knifeId: sk.knifeId,
+                    alpha: 1
+                });
+            });
+
+            if (target.isBoss && target.bossInfo) {
+                userData.coins += target.bossInfo.reward;
+                score += 100;
+                showToast(`🏆 БОСС «${target.bossInfo.name}» ЖЕҢІЛДІ! +${target.bossInfo.reward} 🪙`);
+            } else {
+                score += 25;
+            }
+
+            if (stage > userData.maxStage) userData.maxStage = stage;
+            if (score > userData.bestScore) userData.bestScore = score;
+            saveProgress();
+            refreshHUD();
+
+            state = 'STAGE_CLEAR';
+            setTimeout(() => {
+                stage++;
+                setupStage(stage);
+                state = 'PLAYING';
+            }, 950);
+        }
+
+        // --- 10. ОЙЫН ЛОГИКАСЫН ЖАҢАРТУ (UPDATE) ---
+        let timeTick = 0;
+
+        function update() {
+            timeTick += 0.016 * slowMoFactor;
+
+            if (screenShake > 0) screenShake *= 0.86;
+            if (screenShake < 0.2) screenShake = 0;
+            if (flashAlpha > 0) flashAlpha = Math.max(0, flashAlpha - 0.03);
+
+            // Нысана айналу динамикасы (Кезеңге байланысты күрделенеді)
+            if (state === 'PLAYING' || state === 'GAMEOVER') {
+                const baseSpeed = 0.028 + Math.min(0.032, stage * 0.0025);
+                if (stage === 1) {
+                    target.angularVelocity = baseSpeed;
+                } else if (stage % 5 === 0) {
+                    // Босс: күрт бағыт өзгерту және үдеу
+                    target.angularVelocity = Math.sin(timeTick * 1.4) * (baseSpeed * 1.65) + Math.cos(timeTick * 0.6) * 0.02;
+                } else if (stage % 3 === 0) {
+                    // Жылдамдап барып баяулау
+                    target.angularVelocity = baseSpeed * (0.4 + Math.abs(Math.sin(timeTick * 1.6)) * 1.4);
+                } else if (stage % 2 === 0) {
+                    // Бағыт ауыстыру
+                    target.angularVelocity = Math.sin(timeTick * 1.1) * (baseSpeed * 1.45);
+                } else {
+                    target.angularVelocity = baseSpeed * (1 + Math.sin(timeTick * 2.2) * 0.5);
+                }
+
+                target.angle = normalizeAngle(target.angle + target.angularVelocity * slowMoFactor);
+                if (target.hitBounce > 0) target.hitBounce *= 0.72;
+            }
+
+            // Ұшып бара жатқан пышақ
+            if (state === 'PLAYING' && activeKnife && activeKnife.flying) {
+                activeKnife.y -= activeKnife.speed;
+
+                // Сәуле ізін (Trail) қосу
+                const kObj = KNIFE_CATALOG.find(k => k.id === activeKnife.knifeId) || KNIFE_CATALOG[0];
+                knifeTrails.push({
+                    x: activeKnife.x,
+                    y: activeKnife.y + 15,
+                    color: kObj.glow,
+                    alpha: 0.7
+                });
+
+                const hitY = target.y + target.radius + 16;
+                if (activeKnife.y <= hitY) {
+                    // Пышақ нысананың төменгі нүктесіне (Math.PI / 2) тиеді
+                    const localHitAngle = normalizeAngle(Math.PI / 2 - target.angle);
+
+                    // 1. Z-Тиын / Алма кесуді тексеру
+                    targetApples.forEach(ap => {
+                        if (!ap.sliced && angleDiff(ap.angle, localHitAngle) < 0.24) {
+                            ap.sliced = true;
+                            const reward = ap.isGolden ? 5 : 2;
+                            userData.coins += reward;
+                            score += ap.isGolden ? 15 : 5;
+                            combo++;
+                            audio.playSlice();
+                            saveProgress();
+
+                            const worldAng = target.angle + ap.angle;
+                            const ax = target.x + Math.cos(worldAng) * (target.radius + 16);
+                            const ay = target.y + Math.sin(worldAng) * (target.radius + 16);
+                            spawnSparks(ax, ay, ap.isGolden ? '#fbbf24' : '#f43f5e', 18);
+
+                            // Екі жартыға бөлу
+                            slicedHalves.push(
+                                { x: ax, y: ay, vx: -3.5, vy: -3, rot: 0, vRot: -0.15, isGolden: ap.isGolden, side: -1, alpha: 1 },
+                                { x: ax, y: ay, vx: 3.5, vy: -3, rot: 0, vRot: 0.15, isGolden: ap.isGolden, side: 1, alpha: 1 }
+                            );
+
+                            if (combo >= 2) {
+                                const cb = document.getElementById('comboBadge');
+                                cb.textContent = `COMBO x${combo}! +${reward} 🪙`;
+                                cb.classList.remove('hidden');
+                                clearTimeout(cb._t);
+                                cb._t = setTimeout(() => cb.classList.add('hidden'), 1200);
+                            }
+                        }
+                    });
+
+                    // 2. Басқа пышаққа соқтығысуды тексеру
+                    const collided = stuckKnives.some(sk => angleDiff(sk.angle, localHitAngle) < 0.145);
+
+                    if (collided) {
+                        // ЖЕҢІЛІС!
+                        audio.playClash();
+                        screenShake = 18;
+                        slowMoFactor = 0.25;
+                        flashAlpha = 0.35;
+                        spawnSparks(activeKnife.x, hitY, '#ef4444', 28);
+
+                        flyingFailKnife = {
+                            x: activeKnife.x,
+                            y: hitY,
+                            vx: (Math.random() < 0.5 ? -1 : 1) * 7,
+                            vy: 9,
+                            rot: 0,
+                            vRot: 0.38,
+                            knifeId: activeKnife.knifeId
+                        };
+                        activeKnife = null;
+                        state = 'GAMEOVER';
+
+                        if (score > userData.bestScore) {
+                            userData.bestScore = score;
+                            document.getElementById('newRecordTag').classList.remove('hidden');
+                        } else {
+                            document.getElementById('newRecordTag').classList.add('hidden');
+                        }
+                        saveProgress();
+
+                        setTimeout(() => {
+                            slowMoFactor = 1;
+                            document.getElementById('hudLayer').classList.add('hidden');
+                            document.getElementById('overScore').textContent = score;
+                            document.getElementById('overStage').textContent = stage;
+                            document.getElementById('gameOverModal').classList.remove('hidden');
+                        }, 850);
+                        return;
+                    }
+
+                    // 3. СӘТТІ ҚАДАЛУ!
+                    audio.playHitTarget();
+                    target.hitBounce = 11;
+                    screenShake = 4;
+                    score += 10;
+                    knivesLeft--;
+                    stuckKnives.push({ angle: localHitAngle, knifeId: activeKnife.knifeId });
+                    spawnSparks(activeKnife.x, hitY - 8, target.ringColor, 10);
+
+                    if (score > userData.bestScore) userData.bestScore = score;
+                    saveProgress();
+                    refreshHUD();
+
+                    if (knivesLeft <= 0) {
+                        activeKnife = null;
+                        shatterTargetCore();
+                    } else {
+                        prepareNextKnife();
+                    }
+                }
+            }
+
+            // Соқтығысып ұшқан пышақ анимациясы
+            if (flyingFailKnife) {
+                flyingFailKnife.x += flyingFailKnife.vx;
+                flyingFailKnife.y += flyingFailKnife.vy;
+                flyingFailKnife.vy += 0.55;
+                flyingFailKnife.rot += flyingFailKnife.vRot;
+            }
+
+            // Екіге бөлінген алма/тиын бөлшектері
+            for (let i = slicedHalves.length - 1; i >= 0; i--) {
+                const h = slicedHalves[i];
+                h.x += h.vx;
+                h.y += h.vy;
+                h.vy += 0.35;
+                h.rot += h.vRot;
+                h.alpha -= 0.02;
+                if (h.alpha <= 0) slicedHalves.splice(i, 1);
+            }
+
+            // Ядро сынықтары
+            for (let i = coreShards.length - 1; i >= 0; i--) {
+                const s = coreShards[i];
+                s.x += s.vx;
+                s.y += s.vy;
+                s.vy += 0.35;
+                s.rot += s.vRot;
+                s.alpha -= 0.018;
+                if (s.alpha <= 0) coreShards.splice(i, 1);
+            }
+
+            // Ұшқындар мен іздер
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.alpha -= p.decay;
+                if (p.alpha <= 0) particles.splice(i, 1);
+            }
+
+            for (let i = knifeTrails.length - 1; i >= 0; i--) {
+                knifeTrails[i].alpha -= 0.08;
+                if (knifeTrails[i].alpha <= 0) knifeTrails.splice(i, 1);
+            }
+        }
+
+        // --- 11. ГРАФИКАНЫ САЛУ (RENDER) ---
+        function drawKnifeShape(x, y, rotation, knifeId) {
+            const k = KNIFE_CATALOG.find(item => item.id === knifeId) || KNIFE_CATALOG[0];
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(rotation);
+
+            ctx.shadowBlur = 12;
+            ctx.shadowColor = k.glow;
+
+            // Пышақ жүзі (Blade)
+            ctx.fillStyle = k.bladeColor;
+            ctx.strokeStyle = k.edgeColor;
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(0, -34);
+            ctx.lineTo(7, -4);
+            ctx.lineTo(-7, -4);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // Орталық неон сызығы
+            ctx.beginPath();
+            ctx.moveTo(0, -28);
+            ctx.lineTo(0, -6);
+            ctx.strokeStyle = k.glow;
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            // Сабы (Hilt & Handle)
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = '#64748b';
+            ctx.fillRect(-10, -4, 20, 4); // Гарда
+
+            ctx.fillStyle = k.handleColor;
+            ctx.strokeStyle = '#94a3b8';
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.roundRect(-4.5, 0, 9, 24, 3);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        function drawTargetCore() {
+            if (state === 'STAGE_CLEAR') return;
+
+            const ty = target.y - target.hitBounce;
+
+            // 1. Нысанаға қадалған пышақтарды салу (Ядроның астында тұруы үшін бірінші салынады)
+            stuckKnives.forEach(sk => {
+                const worldAngle = target.angle + sk.angle;
+                const kx = target.x + Math.cos(worldAngle) * (target.radius + 14);
+                const ky = ty + Math.sin(worldAngle) * (target.radius + 14);
+                drawKnifeShape(kx, ky, worldAngle - Math.PI / 2, sk.knifeId);
+            });
+
+            // 2. Z-Тиындар / Неон алмаларды салу
+            targetApples.forEach(ap => {
+                if (ap.sliced) return;
+                const worldAngle = target.angle + ap.angle;
+                const ax = target.x + Math.cos(worldAngle) * (target.radius + 15);
+                const ay = ty + Math.sin(worldAngle) * (target.radius + 15);
+
+                ctx.save();
+                ctx.translate(ax, ay);
+                ctx.rotate(worldAngle + Math.PI / 2);
+
+                const col = ap.isGolden ? '#fbbf24' : '#f43f5e';
+                ctx.shadowBlur = 14;
+                ctx.shadowColor = col;
+                ctx.fillStyle = col;
+                ctx.beginPath();
+                ctx.arc(0, 0, 11, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#090d16';
+                ctx.font = '900 10px Orbitron';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(ap.isGolden ? 'Z' : '★', 0, 0.5);
+                ctx.restore();
+            });
+
+            // 3. Негізгі айналмалы ядро (ZANGAR CORE)
+            ctx.save();
+            ctx.translate(target.x, ty);
+            ctx.rotate(target.angle);
+
+            ctx.shadowBlur = 28;
+            ctx.shadowColor = target.ringColor;
+
+            // Сыртқы неон сақина
+            ctx.fillStyle = target.coreColor;
+            ctx.strokeStyle = target.ringColor;
+            ctx.lineWidth = target.isBoss ? 6 : 4.5;
+            ctx.beginPath();
+            ctx.arc(0, 0, target.radius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // Ішкі геометриялық өрнектер (айналуды айқын көрсету үшін)
+            ctx.strokeStyle = `${target.ringColor}55`;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(0, 0, target.radius * 0.72, 0, Math.PI * 2);
+            ctx.stroke();
+
+            for (let i = 0; i < 6; i++) {
+                const a = (Math.PI * 2 / 6) * i;
+                ctx.beginPath();
+                ctx.moveTo(Math.cos(a) * (target.radius * 0.42), Math.sin(a) * (target.radius * 0.42));
+                ctx.lineTo(Math.cos(a) * (target.radius * 0.92), Math.sin(a) * (target.radius * 0.92));
+                ctx.stroke();
+            }
+
+            // Ядро ортасындағы ZANGAR эмблемасы
+            ctx.fillStyle = '#060913';
+            ctx.beginPath();
+            ctx.arc(0, 0, target.radius * 0.42, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = target.ringColor;
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            ctx.fillStyle = target.ringColor;
+            ctx.font = `900 ${Math.round(target.radius * 0.21)}px Orbitron`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('ZANGAR', 0, 1);
+
+            ctx.restore();
+        }
+
+        function drawRemainingKnivesUI() {
+            if (state === 'MENU') return;
+            const startX = 28;
+            const startY = H - 42;
+            const gap = 22;
+
+            for (let i = 0; i < totalKnivesForStage; i++) {
+                const used = i >= knivesLeft;
+                const yPos = startY - i * gap;
+
+                ctx.save();
+                ctx.translate(startX, yPos);
+                ctx.rotate(-Math.PI / 4);
+                ctx.globalAlpha = used ? 0.22 : 0.95;
+
+                ctx.fillStyle = used ? '#64748b' : '#00f3ff';
+                ctx.shadowBlur = used ? 0 : 8;
+                ctx.shadowColor = '#00f3ff';
+
+                ctx.beginPath();
+                ctx.moveTo(0, -12);
+                ctx.lineTo(3.5, 2);
+                ctx.lineTo(-3.5, 2);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.fillStyle = used ? '#475569' : '#f8fafc';
+                ctx.fillRect(-2, 2, 4, 8);
+                ctx.restore();
+            }
+        }
+
+        function render() {
+            const themeObj = ARENA_THEMES[userData.theme] || ARENA_THEMES.cyber;
+
+            ctx.save();
+            if (screenShake > 0) {
+                ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
+            }
+
+            // Фон
+            ctx.fillStyle = themeObj.bg;
+            ctx.fillRect(0, 0, W, H);
+
+            // Кибер тор (Grid)
+            ctx.strokeStyle = themeObj.grid;
+            ctx.lineWidth = 1;
+            const step = 44;
+            for (let x = 0; x < W; x += step) {
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, H);
+                ctx.stroke();
+            }
+            for (let y = 0; y < H; y += step) {
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(W, y);
+                ctx.stroke();
+            }
+
+            // Пышақ іздері
+            knifeTrails.forEach(tr => {
+                ctx.save();
+                ctx.globalAlpha = tr.alpha;
+                ctx.fillStyle = tr.color;
+                ctx.beginPath();
+                ctx.arc(tr.x, tr.y, 4, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+
+            // Нысана
+            if (state !== 'MENU') {
+                drawTargetCore();
+            }
+
+            // Ұшып бара жатқан немесе кезекте тұрған пышақ
+            if (activeKnife && (state === 'PLAYING' || state === 'STAGE_CLEAR')) {
+                drawKnifeShape(activeKnife.x, activeKnife.y, 0, activeKnife.knifeId);
+            }
+
+            // Соқтығысып ұшып кеткен пышақ
+            if (flyingFailKnife) {
+                drawKnifeShape(flyingFailKnife.x, flyingFailKnife.y, flyingFailKnife.rot, flyingFailKnife.knifeId);
+            }
+
+            // Екіге бөлінген алма/тиын бөліктері
+            slicedHalves.forEach(h => {
+                ctx.save();
+                ctx.translate(h.x, h.y);
+                ctx.rotate(h.rot);
+                ctx.globalAlpha = Math.max(0, h.alpha);
+                ctx.fillStyle = h.isGolden ? '#fbbf24' : '#f43f5e';
+                ctx.beginPath();
+                ctx.arc(0, 0, 10, h.side === -1 ? Math.PI / 2 : -Math.PI / 2, h.side === -1 ? Math.PI * 1.5 : Math.PI / 2);
+                ctx.fill();
+                ctx.restore();
+            });
+
+            // Ядро сынықтары
+            coreShards.forEach(s => {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, s.alpha);
+                if (s.isKnife) {
+                    drawKnifeShape(s.x, s.y, s.rot, s.knifeId);
+                } else {
+                    ctx.translate(s.x, s.y);
+                    ctx.rotate(s.rot);
+                    ctx.fillStyle = s.color;
+                    ctx.strokeStyle = s.ringColor;
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.moveTo(0, 0);
+                    ctx.arc(0, 0, s.radius, s.a1, s.a2);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+                }
+                ctx.restore();
+            });
+
+            // Ұшқындар
+            particles.forEach(p => {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, p.alpha);
+                ctx.fillStyle = p.color;
+                ctx.shadowBlur = 10;
+                ctx.shadowColor = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+
+            // Сол жақ төмендегі қалған пышақтар саны
+            drawRemainingKnivesUI();
+
+            // Жарқыл эффектісі (Flash)
+            if (flashAlpha > 0) {
+                ctx.fillStyle = `rgba(255, 255, 255, ${flashAlpha})`;
+                ctx.fillRect(0, 0, W, H);
+            }
+
+            ctx.restore();
+        }
+
+        function loop() {
+            update();
+            render();
+            requestAnimationFrame(loop);
+        }
+
+        // --- 12. БАСҚАРУ ОҚИҒАЛАРЫ ---
+        canvas.addEventListener('pointerdown', (e) => {
+            if (state === 'PLAYING') {
+                e.preventDefault();
+                throwKnife();
+            }
+        });
+
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' || e.code === 'ArrowUp') {
+                if (state === 'PLAYING') {
+                    e.preventDefault();
+                    throwKnife();
+                }
+            }
+        });
+
+        // Батырмалар
+        function syncMuteUI() {
+            document.getElementById('hudMuteBtn').textContent = audio.muted ? '🔇' : '🔊';
+            document.getElementById('menuMuteBtn').textContent = audio.muted ? '🔇 Дыбыс: Өшірулі' : '🔊 Дыбыс: Қосулы';
+        }
+
+        document.getElementById('playBtn').onclick = startNewRun;
+        document.getElementById('retryBtn').onclick = startNewRun;
+
+        document.getElementById('openForgeBtn').onclick = () => {
+            audio.init();
+            document.getElementById('mainMenu').classList.add('hidden');
+            renderForge();
+            document.getElementById('forgeModal').classList.remove('hidden');
+        };
+
+        document.getElementById('overForgeBtn').onclick = () => {
+            document.getElementById('gameOverModal').classList.add('hidden');
+            renderForge();
+            document.getElementById('forgeModal').classList.remove('hidden');
+        };
+
+        document.getElementById('closeForgeBtn').onclick = () => {
+            document.getElementById('forgeModal').classList.add('hidden');
+            refreshMenuUI();
+            document.getElementById('mainMenu').classList.remove('hidden');
+        };
+
+        document.getElementById('hudHomeBtn').onclick = () => {
+            state = 'MENU';
+            document.getElementById('hudLayer').classList.add('hidden');
+            refreshMenuUI();
+            document.getElementById('mainMenu').classList.remove('hidden');
+        };
+
+        document.getElementById('overMenuBtn').onclick = () => {
+            state = 'MENU';
+            document.getElementById('gameOverModal').classList.add('hidden');
+            refreshMenuUI();
+            document.getElementById('mainMenu').classList.remove('hidden');
+        };
+
+        document.getElementById('menuMuteBtn').onclick = () => {
+            audio.init();
+            audio.toggle();
+            syncMuteUI();
+        };
+
+        document.getElementById('hudMuteBtn').onclick = () => {
+            audio.init();
+            audio.toggle();
+            syncMuteUI();
+        };
+
+        // --- 13. ІСКЕ ҚОСУ ---
+        window.onload = function () {
+            loadProgress();
+            selectTheme(userData.theme);
+            refreshMenuUI();
+            resize();
+            loop();
+        };
+    </script>
+</body>
+</html>
